@@ -43,16 +43,23 @@ Sync en tiempo real con Firebase; PIN de acceso 1987; auto-actualización por ve
   (Firebase `/stock/{fecha}/perro`, con fallback local `nas_stock_v1`). Helpers: `perroCupo/
   perroSold/perroLeft/setPerroStock`. `APP_VERSION='43'`, `sw.js`→v43. Sintaxis/lógica OK.
 
-## DESPLEGADO ✅ (actualizado)
-- **v43 EN VIVO** (RAW + GitHub Pages) con el **cupo de perros**. Push hecho por SSH.
-- **403 RESUELTO PARA SIEMPRE (SSH):** llave `~/.ssh/id_ed25519_joe150477`, alias `github-joe`
-  en `~/.ssh/config` (IdentitiesOnly), remoto `git@github-joe:joe150477/SLUSHIES.git`.
-  `ssh -T git@github-joe` → "Hi joe150477". Futuros `git push origin main` van por SSH, sin 403.
+## DESPLEGADO ✅
+- **v44 EN VIVO** (RAW + Pages). App ahora se llama **"Munchies NAS"**. Push por SSH (sin 403).
+- **v44 = MODO VACACIONAL** (24 nov–18 dic 2026, `VAC_START/VAC_END`, `isVacacional`):
+  esos días marcados en calendario (subrayado morado + leyenda + tinte). En un día vacacional,
+  "Agregar pedido" abre **formulario manual** (nombre+apellido, qué pidió, **precio manual**,
+  pagado/entregado) → orden `product:'vacacional'` con `item` y `price`. `orderTotal` usa `price`.
+  Producto `vacacional` (manual:true, 🏖️) en PRODUCTS → pestaña con Resumen propio ("variable").
+  Se muestra en día y Entregar (vistas no filtradas por producto). Funciones: `openVacOrderModal`,
+  `renderVacOrderSheet`, acts `new-vac`/`save-vac-order`. Validado (sintaxis + fechas + precio).
+- **403 resuelto (SSH):** llave `~/.ssh/id_ed25519_joe150477`, alias `github-joe` en `~/.ssh/config`;
+  remoto `git@github-joe:joe150477/SLUSHIES.git`. Yo puedo commitear y pushear directo.
+- Antes (v43): cupo diario de perros con bloqueo. v42: fix conteo por cantidad, grados Prek/Preesc.
 
 ## PENDIENTE
-1. En el celular: cerrar/reabrir la app (o quitar/re-agregar) hasta que el encabezado diga **v43**.
-2. Marcar **"Pagado"** a los pedidos de hoy que ya pagaron (quedaron en "Debe").
-3. (Opcional) anuncio WhatsApp del sanduchito combo; cupo para otros productos si lo piden.
+1. En el celular: cerrar/reabrir la app hasta que el encabezado diga **v44**.
+2. (Pregunta abierta a Joe) ¿los pedidos de vacacional necesitan **cantidad** (×N) o uno por uno basta?
+3. (Opcional) anuncio WhatsApp del sanduchito combo.
 2. Usuario: tocar **"Pagado"** a los 4 pedidos de hoy que ya pagaron (quedaron en "Debe").
 3. (Opcional) anuncio WhatsApp del sanduchito combo.
 - Nota cuenta: si vuelve a fallar el push con 403, es que el llavero volvió a la cuenta del
