@@ -154,6 +154,21 @@ button{font-family:inherit; cursor:pointer; touch-action:manipulation;}
 .legend-sq{width:11px;height:11px;border-radius:4px; display:inline-block;}
 .legend-festivo{background:var(--red-deep);}
 .legend-weekend{background:var(--weekend-bg); border:1px solid var(--line);}
+.legend-vac{background:#7c5cde;}
+/* ---- Vacacional ---- */
+.cal-day.vac{box-shadow: inset 0 -5px 0 #7c5cde, var(--shadow-sm);}
+.cal-day.vac.festivo, .cal-day.vac.weekend{box-shadow: inset 0 -5px 0 #7c5cde;}
+.cal-day.vac:not(.has-orders):not(.festivo):not(.weekend){background:rgba(124,92,222,0.13);}
+.vac-note{background:rgba(124,92,222,0.12); border:1px solid rgba(124,92,222,0.35); color:var(--title); border-radius:14px; padding:10px 12px; font-size:13.5px; line-height:1.4; margin:4px 0 10px;}
+.add-order-btn.vac-btn{background:linear-gradient(135deg,#7c5cde,#5b3fc0); box-shadow:0 8px 20px rgba(124,92,222,0.35);}
+.dv-vacprice{background:rgba(124,92,222,0.14); color:#5b3fc0; border-color:rgba(124,92,222,0.4);}
+.vac-day{text-transform:capitalize; font-weight:800; color:var(--title); text-align:center; margin:2px 0 14px; font-size:15px;}
+.vac-label{display:block; font-size:13px; font-weight:800; color:var(--title); margin:10px 2px 5px;}
+.vac-input{width:100%; box-sizing:border-box; padding:13px 14px; font-size:16px; border-radius:14px; border:2px solid var(--line); background:var(--surface); color:var(--ink); font-weight:600;}
+.vac-input:focus{outline:none; border-color:var(--navy);}
+.vac-toggles{display:flex; gap:10px; margin:14px 0 4px;}
+.vac-check{flex:1; display:flex; align-items:center; gap:8px; padding:12px; border:2px solid var(--line); border-radius:14px; font-size:14.5px; font-weight:800; color:var(--title); background:var(--surface);}
+.vac-check input{width:22px; height:22px;}
 
 /* ---- Section / headers ---- */
 .day-view{padding:6px 16px 20px;}
@@ -560,8 +575,8 @@ const ICONS = {
 };
 
 // ============ STATE & PERSISTENCE ============
-const APP_VERSION = '43';
-const APP_UPDATED = '13 nov 2026';
+const APP_VERSION = '44';
+const APP_UPDATED = '27 nov 2026';
 const STORAGE_KEY = 'nas_granizados_orders_v2';
 let orders = [];
 let cloudOn = false;              // ¿estamos sincronizados con Firebase?
@@ -651,7 +666,7 @@ function pad(n){ return n < 10 ? '0'+n : ''+n; }
 function dateKey(y,m,d){ return `${y}-${pad(m+1)}-${pad(d)}`; }
 function todayKey(){ const t = new Date(); return dateKey(t.getFullYear(), t.getMonth(), t.getDate()); }
 function formatCOP(n){ return '$' + Math.round(n).toLocaleString('es-CO'); }
-function personTypeLabel(o){ return o.personType === 'teacher' ? 'Docente' : gradoLabel(o.grade); }
+function personTypeLabel(o){ if(o.product === 'vacacional') return o.item ? esc(o.item) : 'Vacacional'; return o.personType === 'teacher' ? 'Docente' : gradoLabel(o.grade); }
 
 // ---- Productos (cada uno con su precio, ícono y estadísticas separadas) ----
 const PRODUCTS = {
@@ -663,6 +678,7 @@ const PRODUCTS = {
   botella:   { label:'Agua',               single:'Agua',                price: (typeof BOTELLA_PRICE!=='undefined'?BOTELLA_PRICE:2000), unit:'agua', unitP:'aguas' },
   perro:     { aguaIncl:true, label:'Hot Dogs',            single:'Hot Dog americano',    price: PERRO_PRICE,       emoji:'🌭', sub:'americano + aguita de manzana', unit:'perro', unitP:'perros' },
   sandwich:  { aguaIncl:true, label:'Sánduches',          single:'Sánduche combo',    price: COMBO_PRICE,       icon:'icons/sandwich-flat.png', sub:'Sánduche + aguita de manzana', unit:'combo', unitP:'combos' },
+  vacacional:{ manual:true,   label:'Vacacional',          single:'Vacacional',        price: 0,                 emoji:'🏖️', sub:'niños externos · precio manual', unit:'pedido', unitP:'pedidos' },
 };
 // Íconos de producto propios (SVG plano, colores de marca)
 const PROD_SVG = {
@@ -682,7 +698,7 @@ function isProd(o){ return (o.product||'slushie') === state.activeProduct; }   /
 function priceOf(o){ return (PRODUCTS[o.product||'slushie']||PRODUCTS.slushie).price; }
 // Si se acabaron las aguitas, a esa unidad solo se le cobra el producto (se descuenta el valor de la aguita)
 function sinAguaOf(o){ const d = PRODUCTS[o.product||'slushie']; return (d && d.aguaIncl) ? Math.max(0, Math.min(o.qty, o.sinAgua||0)) : 0; }
-function orderTotal(o){ return o.qty * priceOf(o) - sinAguaOf(o) * AGUA_PRICE; }
+function orderTotal(o){ if(o.product === 'vacacional') return (o.price||0); return o.qty * priceOf(o) - sinAguaOf(o) * AGUA_PRICE; }
 // Pago parcial (abono): lo que ya entró y lo que aún se debe de un pedido
 function abonoOf(o){ return o.paid ? 0 : Math.max(0, Math.min(orderTotal(o), o.abono||0)); }
 function owedOf(o){ return o.paid ? 0 : Math.max(0, orderTotal(o) - abonoOf(o)); }
@@ -703,6 +719,10 @@ const FESTIVOS_2026 = {
 function isFestivo(dk){ return FESTIVOS_2026.hasOwnProperty(dk); }
 function festivoName(dk){ return FESTIVOS_2026[dk] || ''; }
 function isWeekend(dow){ return dow === 0 || dow === 6; }
+// Vacacional NAS 2026: niños/productos fuera de la base → registro manual (nombre, qué pidió, precio)
+const VAC_START = '2026-11-24', VAC_END = '2026-12-18';
+function isVacacional(dk){ return dk >= VAC_START && dk <= VAC_END; }
+function isVacOrder(o){ return o.product === 'vacacional'; }
 
 // ---- Pago y entrega son INDEPENDIENTES (el niño puede recibir antes de pagar) ----
 function isDone(o){ return o.paid && o.delivered; }
@@ -804,15 +824,17 @@ function renderCalendar(){
     const festivo = isFestivo(dk);
     const weekend = isWeekend(dow) && !festivo;
     const blocked = festivo || weekend;
+    const vac = isVacacional(dk);
 
     let classes = 'cal-day';
     if(isToday) classes += ' today';
     if(hasOrders) classes += ' has-orders';
     if(festivo) classes += ' festivo';
     else if(weekend) classes += ' weekend';
+    if(vac) classes += ' vac';
 
     cells += `
-      <div class="${classes}" ${blocked ? '' : `data-date="${dk}" role="button" tabindex="0" aria-label="${d} de ${MONTH_NAMES[m]}${hasOrders?', '+stats.count+' pedidos':''}"`} ${festivo ? `title="${esc(festivoName(dk))}"` : ''}>
+      <div class="${classes}" ${blocked ? '' : `data-date="${dk}" role="button" tabindex="0" aria-label="${d} de ${MONTH_NAMES[m]}${vac?', vacacional':''}${hasOrders?', '+stats.count+' pedidos':''}"`} ${festivo ? `title="${esc(festivoName(dk))}"` : (vac ? 'title="Vacacional NAS"' : '')}>
         <span>${d}</span>
         ${hasOrders ? `<div class="dot-row">
           ${stats.debe>0?'<div class="dot pending"></div>':''}
@@ -839,6 +861,7 @@ function renderCalendar(){
       <div class="legend-item"><span class="legend-dot" style="background:var(--dot-done)"></span>Completo</div>
       <div class="legend-item"><span class="legend-sq legend-festivo"></span>Festivo</div>
       <div class="legend-item"><span class="legend-sq legend-weekend"></span>Fin de semana</div>
+      <div class="legend-item"><span class="legend-sq legend-vac"></span>Vacacional</div>
     </div>
   </div>`;
 }
@@ -858,7 +881,8 @@ function orderCardHtml(o){
     </div>`;
 }
 function dvRow(o){
-  const course = o.personType==='teacher' ? 'Docente' : GRADE_LABELS[o.grade];
+  const vac = o.product === 'vacacional';
+  const course = vac ? (o.item ? esc(o.item) : 'Vacacional') : (o.personType==='teacher' ? 'Docente' : GRADE_LABELS[o.grade]);
   const pr = PRODUCTS[o.product||'slushie'] || PRODUCTS.slushie;
   return `
     <div class="dv-row ${accClass(o)} ${o.delivered?'is-delivered':''}">
@@ -867,7 +891,7 @@ function dvRow(o){
         <button class="dv-mini dv-del" data-act="ask-delete" data-id="${o.id}" aria-label="Eliminar pedido" title="Eliminar pedido">${ICONS.trash}</button></div>
       <div class="dv-info" data-act="open-order" data-id="${o.id}">
         <div class="dv-name">${esc(o.personName)}</div>
-        <div class="dv-chips"><span class="dv-course">${course}</span><button class="dv-pay ${o.paid?'paid':'debe'}" data-act="chk-paid" data-id="${o.id}">${o.paid?'Pagado':'Debe'}</button>${sinAguaOf(o)>0?`<span class="dv-sinagua">Sin aguita${o.qty>1?' ×'+sinAguaOf(o):''} · ${formatCOP(orderTotal(o))}</span>`:''}${abonoOf(o)>0?`<span class="dv-sinagua dv-abono">Abonó ${formatCOP(abonoOf(o))} · Debe ${formatCOP(owedOf(o))}</span>`:''}</div>
+        <div class="dv-chips"><span class="dv-course">${course}</span><button class="dv-pay ${o.paid?'paid':'debe'}" data-act="chk-paid" data-id="${o.id}">${o.paid?'Pagado':'Debe'}</button>${vac?`<span class="dv-sinagua dv-vacprice">${formatCOP(orderTotal(o))}</span>`:''}${sinAguaOf(o)>0?`<span class="dv-sinagua">Sin aguita${o.qty>1?' ×'+sinAguaOf(o):''} · ${formatCOP(orderTotal(o))}</span>`:''}${abonoOf(o)>0?`<span class="dv-sinagua dv-abono">Abonó ${formatCOP(abonoOf(o))} · Debe ${formatCOP(owedOf(o))}</span>`:''}</div>
       </div>
       <button class="dv-chk ${o.delivered?'on':''}" data-act="chk-delivered" data-id="${o.id}" aria-label="${o.delivered?'Entregado, tocar para deshacer':'Marcar como entregado'}" aria-pressed="${o.delivered?'true':'false'}">${ICONS.check}</button>
     </div>`;
@@ -931,9 +955,14 @@ function renderDayView(){
       <div class="dv-sum pend"><b>${totalPend}</b><span>por entregar</span></div>
       <div class="dv-sum done"><b>${totalDone}</b><span>entregados</span></div>
     </div>
-    ${perroCupoBar(dk)}
-    <button class="add-order-btn" data-act="toggle-pick">${ICONS.plus} ${state.pickProduct?'Elige qué se pidió':'Agregar pedido'}</button>
-    ${picker}
+    ${isVacacional(dk) ? `
+      <div class="vac-note">🏖️ <b>Día de vacacional.</b> Niños externos: registra <b>nombre y apellido</b>, <b>qué pidió</b> y el <b>precio</b>.</div>
+      <button class="add-order-btn vac-btn" data-act="new-vac">${ICONS.plus} Agregar pedido</button>
+    ` : `
+      ${perroCupoBar(dk)}
+      <button class="add-order-btn" data-act="toggle-pick">${ICONS.plus} ${state.pickProduct?'Elige qué se pidió':'Agregar pedido'}</button>
+      ${picker}
+    `}
     ${all.length ? groups : `<div class="empty-state"><div class="es-icon">${ICONS.cone}</div>
       <p>Aún no hay pedidos este día</p><div class="es-sub">Toca “Agregar pedido” y registra el primero.</div></div>`}
   </div>`;
@@ -1185,7 +1214,7 @@ function renderProductSwitch(){
   return `<div class="product-wrap" id="product-wrap"><div class="product-switch" id="product-switch" role="group" aria-label="Producto">
     ${Object.keys(PRODUCTS).map(p => `
       <button class="prod-btn ${state.activeProduct===p?'active':''}" data-act="set-product" data-p="${p}" aria-pressed="${state.activeProduct===p}">
-        ${prodIcon(p)}<span class="prod-txt"><span class="prod-label">${p==='agua'?'Aguita':PRODUCTS[p].label}</span><span class="prod-price">${formatCOP(PRODUCTS[p].price)}</span>${PRODUCTS[p].sub?`<span class="prod-sub">${PRODUCTS[p].sub}</span>`:''}</span>
+        ${prodIcon(p)}<span class="prod-txt"><span class="prod-label">${p==='agua'?'Aguita':PRODUCTS[p].label}</span><span class="prod-price">${PRODUCTS[p].manual?'variable':formatCOP(PRODUCTS[p].price)}</span>${PRODUCTS[p].sub?`<span class="prod-sub">${PRODUCTS[p].sub}</span>`:''}</span>
       </button>`).join('')}
   </div></div>`;
 }
@@ -1209,6 +1238,7 @@ function openNewOrderModal(){
     data:{ personType:'student', grade:'all', personId:null, personName:null, qty:1, paid:false, search:'' } };
   render();
 }
+function openVacOrderModal(){ state.modal = { type:'vac-order' }; render(); }
 function openOrderActions(orderId){ state.modal = { type:'order-actions', orderId }; render(); }
 function openConfirmDelete(orderId){ state.modal = { type:'confirm-delete', orderId }; render(); }
 function closeModal(){ state.modal = null; render(); }
@@ -1218,6 +1248,7 @@ function renderModal(){
   if(!state.modal){ if(overlay) overlay.remove(); return; }
   let html = '';
   if(state.modal.type === 'new-order') html = renderNewOrderSheet();
+  else if(state.modal.type === 'vac-order') html = renderVacOrderSheet();
   else if(state.modal.type === 'order-actions') html = renderOrderActionsSheet();
   else if(state.modal.type === 'confirm-delete') html = renderConfirmDeleteSheet();
 
@@ -1427,6 +1458,34 @@ function renderConfirmDeleteSheet(){
   </div>`;
 }
 
+function renderVacOrderSheet(){
+  const dObj = new Date(state.selectedDate + 'T00:00:00');
+  const dayLabel = dObj.toLocaleDateString('es-CO', {weekday:'long', day:'numeric', month:'long'});
+  return `
+  <div class="sheet" onclick="event.stopPropagation()">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title">🏖️ Pedido de vacacional</div>
+      <button class="sheet-close" data-act="close-modal" aria-label="Cerrar">${ICONS.close}</button>
+    </div>
+    <div class="sheet-body">
+      <div class="vac-day">${dayLabel}</div>
+      <label class="vac-label" for="vac-name">Nombre y apellido</label>
+      <input id="vac-name" class="vac-input" type="text" autocomplete="off" placeholder="Ej. Juan Pérez">
+      <label class="vac-label" for="vac-item">¿Qué pidió?</label>
+      <input id="vac-item" class="vac-input" type="text" autocomplete="off" placeholder="Ej. Perro + jugo">
+      <label class="vac-label" for="vac-price">Precio ($)</label>
+      <input id="vac-price" class="vac-input" type="number" inputmode="numeric" min="0" step="500" placeholder="Ej. 8000">
+      <div class="vac-toggles">
+        <label class="vac-check"><input type="checkbox" id="vac-paid"> Ya pagó</label>
+        <label class="vac-check"><input type="checkbox" id="vac-delivered"> Ya se entregó</label>
+      </div>
+      <button class="primary-btn" data-act="save-vac-order">${ICONS.check} Guardar pedido</button>
+      <button class="secondary-btn" data-act="close-modal">Cancelar</button>
+    </div>
+  </div>`;
+}
+
 // ============ TOAST ============
 function showToast(msg, icon){
   const t = document.getElementById('toast');
@@ -1450,6 +1509,7 @@ function handleAction(e){
   else if(act === 'next-month'){ state.calMonth++; if(state.calMonth>11){state.calMonth=0; state.calYear++;} render(); }
   else if(act === 'back-to-cal'){ state.view = 'calendar'; state.pickProduct = false; render(); }
   else if(act === 'new-order'){ openNewOrderModal(); }
+  else if(act === 'new-vac'){ openVacOrderModal(); }
   else if(act === 'toggle-pick'){ state.pickProduct = !state.pickProduct; render(); }
   else if(act === 'cupo-inc'){ const c = perroCupo(state.selectedDate); setPerroStock(state.selectedDate, (c==null?perroSold(state.selectedDate):c) + 1); }
   else if(act === 'cupo-dec'){ const c = perroCupo(state.selectedDate); if(c!=null) setPerroStock(state.selectedDate, Math.max(0, c - 1)); }
@@ -1570,6 +1630,24 @@ function handleAction(e){
     });
     closeModal();
     showToast('Pedido guardado', ICONS.check);
+  }
+  else if(act === 'save-vac-order'){
+    const g = id => document.getElementById(id);
+    const name = (g('vac-name').value||'').trim();
+    const item = (g('vac-item').value||'').trim();
+    const price = parseInt(g('vac-price').value, 10);
+    if(!name){ showToast('Escribe el nombre y apellido', ICONS.warn); g('vac-name').focus(); return; }
+    if(!item){ showToast('Escribe qué pidió', ICONS.warn); g('vac-item').focus(); return; }
+    if(isNaN(price) || price < 0){ showToast('Escribe el precio', ICONS.warn); g('vac-price').focus(); return; }
+    const paid = g('vac-paid').checked, delivered = g('vac-delivered').checked, now = Date.now();
+    upsertOrder({
+      id: uid(), date: state.selectedDate, product: 'vacacional',
+      personId: null, personName: name, personType: 'vac', grade: null,
+      item: item, price: price, qty: 1,
+      paid: !!paid, paidAt: paid?now:null, delivered: !!delivered, deliveredAt: delivered?now:null, createdAt: now,
+    });
+    closeModal();
+    showToast('Pedido de vacacional guardado', ICONS.check);
   }
 }
 
