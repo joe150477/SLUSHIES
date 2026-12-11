@@ -25,12 +25,19 @@ Repo `joe150477/SLUSHIES` → Pages https://joe150477.github.io/SLUSHIES/nas-gra
 - **AUDITORÍA/FIX noviembre**: 42 pedidos quedaban mal como `product:'vacacional'` (24–30 nov y 2–3 dic);
   los **reclasifiqué** en Firebase a slushie/pop con cantidad deducida del precio, `external:true`.
   **Nov real: granizados 55 (mostraba 37), perros 63, crispetas 10, agua 3. Total $1.011.000, por cobrar $153.000.**
+- **v46 (9 dic)**: **Crispetas a $5.000** (`POP_PRICE` 2500→5000; estaba a 2500 desde 26-oct).
+  Déficit crispetas = **$40.000**: 10 pedidos de hoy (externo, autollenó 2500) → corregidos a $5000
+  en Firebase (+$25.000); 6 de octubre (sin `price`) cuentan a 5000 por el cambio de precio
+  (+$15.000). **Joe confirmó: crispetas SIEMPRE fueron $5.000** → octubre correcto; déficit $40.000
+  recuperado. Crispetas por mes: oct 6=$30.000, nov 10=$50.000, dic 21=$105.000. Nov ya estaba a 5000.
+- **v47-v48 (11 dic)**: producto **Donut $5.000** (`DONUT_PRICE`) con **ícono propio**
+  `icons/donut-flat.png` (script `scratchpad/donut.py`, estilo plano rosado con chispas). Agregado a
+  PRODUCTS y a las 3 listas fijas (dvList PR, dv-picker, DV) + al cache del SW. En vivo.
 - Antes: v43 cupo perros; v42 fix conteo por cantidad + grados Prek/Preesc.
 
 ## PENDIENTE
-1. Celular: cerrar/reabrir la app hasta que diga **v45**.
-2. Ofrecido a Joe (respondió "SI" ambiguo): filtro **"solo externos"** para ver el vacacional aparte — por confirmar.
-3. Sin procesar: audio WhatsApp 9-dic (`~/Downloads/WhatsApp Audio 2026-12-09 at 09.07.33.opus`) — falta herramienta de transcripción; preguntado a Joe.
+1. Celular: cerrar/reabrir la app hasta que diga **v48**.
+2. Ofrecido (por confirmar): filtro **"solo externos"** para ver el vacacional aparte.
 
 ## Reglas
 - Probar de verdad antes de declarar hecho. Precio en `firebase-config.js`; subir APP_VERSION e `sw.js` a la par.
