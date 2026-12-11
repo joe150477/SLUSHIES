@@ -40,6 +40,7 @@ const POP_PRICE = 5000;       // Crispetas solas
 const AGUA_PRICE = 2500;      // Aguita de manzana sola
 const PERRO_PRICE = 10000;    // Hot dog americano + aguita de manzana
 const BOTELLA_PRICE = 2000;   // Agua (botella)
+const DONUT_PRICE = 5000;     // Donut
 
 // PIN para entrar a la app (candado de acceso, no seguridad real).
 // Cámbialo por el que quieran usar tú y la asistente. Puede ser de 4 a 6 dígitos.

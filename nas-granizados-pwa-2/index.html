@@ -579,8 +579,8 @@ const ICONS = {
 };
 
 // ============ STATE & PERSISTENCE ============
-const APP_VERSION = '46';
-const APP_UPDATED = '9 dic 2026';
+const APP_VERSION = '47';
+const APP_UPDATED = '11 dic 2026';
 const STORAGE_KEY = 'nas_granizados_orders_v2';
 let orders = [];
 let cloudOn = false;              // ¿estamos sincronizados con Firebase?
@@ -682,6 +682,7 @@ const PRODUCTS = {
   botella:   { label:'Agua',               single:'Agua',                price: (typeof BOTELLA_PRICE!=='undefined'?BOTELLA_PRICE:2000), unit:'agua', unitP:'aguas' },
   perro:     { aguaIncl:true, label:'Hot Dogs',            single:'Hot Dog americano',    price: PERRO_PRICE,       emoji:'🌭', sub:'americano + aguita de manzana', unit:'perro', unitP:'perros' },
   sandwich:  { aguaIncl:true, label:'Sánduches',          single:'Sánduche combo',    price: COMBO_PRICE,       icon:'icons/sandwich-flat.png', sub:'Sánduche + aguita de manzana', unit:'combo', unitP:'combos' },
+  donut:     { label:'Donuts',                single:'Donut',               price: DONUT_PRICE,       emoji:'🍩', unit:'donut', unitP:'donuts' },
   vacacional:{ manual:true,   label:'Vacacional',          single:'Vacacional',        price: 0,                 emoji:'🏖️', sub:'niños externos · precio manual', unit:'pedido', unitP:'pedidos' },
 };
 // Íconos de producto propios (SVG plano, colores de marca)
@@ -900,7 +901,7 @@ function dvRow(o){
 }
 // Un solo listado ordenado por niño (sus pedidos juntos); pendientes primero, entregados abajo
 function dvList(all){
-  const PR = ['perro','combo_pop','pop','agua','botella','brownie','slushie'];
+  const PR = ['perro','combo_pop','pop','agua','botella','brownie','donut','slushie'];
   const first = {};
   all.forEach(o => { const k = o.personId || o.personName; const t = o.createdAt||0; if(!(k in first) || t < first[k]) first[k] = t; });
   const sorted = all.slice().sort((a,b)=>
@@ -941,7 +942,7 @@ function renderDayView(){
   const groups = dvList(all);
 
   const picker = state.pickProduct ? `
-    <div class="dv-picker">${['perro','combo_pop','pop','agua','botella','brownie','slushie'].filter(p=>PRODUCTS[p]).map(p => {
+    <div class="dv-picker">${['perro','combo_pop','pop','agua','botella','brownie','donut','slushie'].filter(p=>PRODUCTS[p]).map(p => {
       const c = p==='perro' ? perroCupo(dk) : null, l = p==='perro' ? perroLeft(dk) : Infinity;
       const out = p==='perro' && c != null && l <= 0;
       const tag = p==='perro' && c != null ? (out ? '<span class="pick-out">AGOTADO</span>' : `<span class="pick-left">quedan ${l}</span>`) : '';
@@ -1106,7 +1107,7 @@ function renderStatsView(){
   const cPaid  = moAll.reduce((t,o)=>t+paidOf(o),0);
   const cOwed  = moAll.reduce((t,o)=>t+owedOf(o),0);
   const cUnits = moAll.reduce((t,o)=>t+o.qty,0);
-  const DV = ['perro','combo_pop','pop','agua','botella','brownie','slushie'];
+  const DV = ['perro','combo_pop','pop','agua','botella','brownie','donut','slushie'];
   const rowsP = DV.filter(k=>PRODUCTS[k]).map(k => {
     const l = moAll.filter(o => (o.product||'slushie') === k);
     if(!l.length) return '';
