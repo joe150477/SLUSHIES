@@ -579,7 +579,7 @@ const ICONS = {
 };
 
 // ============ STATE & PERSISTENCE ============
-const APP_VERSION = '47';
+const APP_VERSION = '48';
 const APP_UPDATED = '11 dic 2026';
 const STORAGE_KEY = 'nas_granizados_orders_v2';
 let orders = [];
@@ -682,7 +682,7 @@ const PRODUCTS = {
   botella:   { label:'Agua',               single:'Agua',                price: (typeof BOTELLA_PRICE!=='undefined'?BOTELLA_PRICE:2000), unit:'agua', unitP:'aguas' },
   perro:     { aguaIncl:true, label:'Hot Dogs',            single:'Hot Dog americano',    price: PERRO_PRICE,       emoji:'🌭', sub:'americano + aguita de manzana', unit:'perro', unitP:'perros' },
   sandwich:  { aguaIncl:true, label:'Sánduches',          single:'Sánduche combo',    price: COMBO_PRICE,       icon:'icons/sandwich-flat.png', sub:'Sánduche + aguita de manzana', unit:'combo', unitP:'combos' },
-  donut:     { label:'Donuts',                single:'Donut',               price: DONUT_PRICE,       emoji:'🍩', unit:'donut', unitP:'donuts' },
+  donut:     { label:'Donuts',                single:'Donut',               price: DONUT_PRICE,       icon:'icons/donut-flat.png', unit:'donut', unitP:'donuts' },
   vacacional:{ manual:true,   label:'Vacacional',          single:'Vacacional',        price: 0,                 emoji:'🏖️', sub:'niños externos · precio manual', unit:'pedido', unitP:'pedidos' },
 };
 // Íconos de producto propios (SVG plano, colores de marca)
