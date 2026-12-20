@@ -579,8 +579,8 @@ const ICONS = {
 };
 
 // ============ STATE & PERSISTENCE ============
-const APP_VERSION = '48';
-const APP_UPDATED = '11 dic 2026';
+const APP_VERSION = '49';
+const APP_UPDATED = '20 dic 2026';
 const STORAGE_KEY = 'nas_granizados_orders_v2';
 let orders = [];
 let cloudOn = false;              // ¿estamos sincronizados con Firebase?
@@ -790,7 +790,10 @@ function renderSyncBanner(){
 function renderTopbar(){
   const totalToday = ordersForDate(todayKey()).reduce((s,o)=>s+o.qty,0);
   const porEntregar = sumQty(pendingDeliveryToday());
-  const porCobrar = orders.reduce((s,o)=>s+owedOf(o),0);
+  // Por cobrar del MES que se está viendo en el calendario (no el acumulado de todos los meses)
+  const mPrefix = `${state.calYear}-${pad(state.calMonth+1)}`;
+  const porCobrar = orders.filter(o => o.date && o.date.startsWith(mPrefix)).reduce((s,o)=>s+owedOf(o),0);
+  const mesLbl = MONTH_NAMES[state.calMonth];
 
   return `
   <div class="topbar">
@@ -807,7 +810,7 @@ function renderTopbar(){
     <div class="summary-row">
       <div class="summary-card"><div class="num">${totalToday}</div><div class="lbl">Pedidos hoy</div></div>
       <div class="summary-card"><div class="num">${porEntregar}</div><div class="lbl">Por entregar</div></div>
-      <div class="summary-card"><div class="num small">${formatCOP(porCobrar)}</div><div class="lbl">Por cobrar</div></div>
+      <div class="summary-card"><div class="num small">${formatCOP(porCobrar)}</div><div class="lbl">Por cobrar · ${mesLbl}</div></div>
     </div>
   </div>`;
 }
@@ -1107,6 +1110,9 @@ function renderStatsView(){
   const cPaid  = moAll.reduce((t,o)=>t+paidOf(o),0);
   const cOwed  = moAll.reduce((t,o)=>t+owedOf(o),0);
   const cUnits = moAll.reduce((t,o)=>t+o.qty,0);
+  // Deuda ACUMULADA de todos los meses (lo que muestra el calendario arriba) y lo que viene de meses anteriores
+  const totalOwedAll = orders.reduce((t,o)=>t+owedOf(o),0);
+  const prevOwed = Math.max(0, totalOwedAll - cOwed);
   const DV = ['perro','combo_pop','pop','agua','botella','brownie','donut','slushie'];
   const rowsP = DV.filter(k=>PRODUCTS[k]).map(k => {
     const l = moAll.filter(o => (o.product||'slushie') === k);
@@ -1121,10 +1127,14 @@ function renderStatsView(){
     <div class="cons-hero">
       <div class="cons-big"><span>Total vendido</span><b>${formatCOP(cTotal)}</b><small>${cUnits} artículos</small></div>
       <div class="cons-two">
-        <div class="cons-card ok"><span>Recaudado</span><b>${formatCOP(cPaid)}</b></div>
-        <div class="cons-card bad"><span>Por cobrar</span><b>${formatCOP(cOwed)}</b></div>
+        <div class="cons-card ok"><span>Recaudado · ${MONTH_NAMES[m]}</span><b>${formatCOP(cPaid)}</b></div>
+        <div class="cons-card bad"><span>Por cobrar · ${MONTH_NAMES[m]}</span><b>${formatCOP(cOwed)}</b></div>
       </div>
       <div class="cons-eq">${formatCOP(cPaid)} + ${formatCOP(cOwed)} = ${formatCOP(cPaid+cOwed)} ${cPaid+cOwed===cTotal?'✓':'⚠'}</div>
+    </div>
+    <div class="cons-hero" style="margin-top:10px;border:2px dashed rgba(198,32,38,0.45);">
+      <div class="cons-big" style="color:var(--pay-debe)"><span>Por cobrar · TOTAL acumulado</span><b style="color:var(--pay-debe)">${formatCOP(totalOwedAll)}</b><small>todos los meses juntos (lo que ves en el calendario)</small></div>
+      ${prevOwed>0 ? `<div class="cons-eq">${formatCOP(cOwed)} de ${MONTH_NAMES[m]} + ${formatCOP(prevOwed)} de meses anteriores = ${formatCOP(totalOwedAll)}</div>` : `<div class="cons-eq">Todo lo pendiente es de ${MONTH_NAMES[m]} ✓</div>`}
     </div>
     ${rowsP ? `<div class="cons-table">
       <div class="cons-row cons-head"><div class="cons-name">Producto</div><div class="cons-n">Vendido</div><div class="cons-n">Recaudado</div><div class="cons-n">Por cobrar</div></div>
@@ -1148,7 +1158,7 @@ function renderStatsView(){
     <div class="section-label" style="margin-top:12px;">${pLabel} · ¿Cómo vamos este mes?</div>
     <div class="sv-grid">
       <div class="sv-card" style="border-color:rgba(31,122,67,0.28)"><div class="sv-num money" style="color:var(--pay-ok)">${formatCOP(recaudado)}</div><div class="sv-lbl">Recaudado</div></div>
-      <div class="sv-card" style="border-color:rgba(198,32,38,0.28)"><div class="sv-num money" style="color:var(--pay-debe)">${formatCOP(porCobrar)}</div><div class="sv-lbl">Por cobrar</div></div>
+      <div class="sv-card" style="border-color:rgba(198,32,38,0.28)"><div class="sv-num money" style="color:var(--pay-debe)">${formatCOP(porCobrar)}</div><div class="sv-lbl">Por cobrar · ${MONTH_NAMES[m]}</div></div>
       <div class="sv-card"><div class="sv-num">${vendidos}</div><div class="sv-lbl">${pLabel} vendidos</div></div>
       <div class="sv-card" style="border-color:rgba(179,128,26,0.28)"><div class="sv-num" style="color:var(--del-wait)">${porEntregar}</div><div class="sv-lbl">Por entregar</div></div>
     </div>
