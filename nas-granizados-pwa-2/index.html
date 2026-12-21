@@ -579,8 +579,8 @@ const ICONS = {
 };
 
 // ============ STATE & PERSISTENCE ============
-const APP_VERSION = '49';
-const APP_UPDATED = '20 dic 2026';
+const APP_VERSION = '50';
+const APP_UPDATED = '21 dic 2026';
 const STORAGE_KEY = 'nas_granizados_orders_v2';
 let orders = [];
 let cloudOn = false;              // ¿estamos sincronizados con Firebase?
@@ -1151,6 +1151,8 @@ function renderStatsView(){
       <button data-act="stats-next-month" aria-label="Mes siguiente" style="transform:rotate(180deg)">${ICONS.back}</button>
     </div>
 
+    <button data-act="gen-debts-img" style="width:100%;display:flex;align-items:center;justify-content:center;gap:9px;background:linear-gradient(135deg,#1f3fa0,#c62026);color:#fff;border:none;border-radius:14px;padding:14px;font-size:15.5px;font-weight:800;cursor:pointer;margin-bottom:14px;box-shadow:0 4px 14px rgba(198,32,38,.28);">📷 Imagen de deudas (todos los meses)</button>
+
     ${consolidado}
 
     <div class="section-label">Detalle por producto</div>
@@ -1515,6 +1517,120 @@ function showToast(msg, icon){
   window._toastTimer = setTimeout(()=> t.classList.remove('show'), 1900);
 }
 
+// ============ IMAGEN DE DEUDAS (canvas, sin librerías) ============
+function prodSummary(prods){
+  return Object.keys(prods).map(p=>{
+    const q = prods[p], d = PRODUCTS[p];
+    const u = d ? (q===1 ? d.unit : d.unitP) : p;
+    return q + ' ' + u;
+  }).join(' + ');
+}
+function collectDebtData(){
+  const rows = orders.filter(o => owedOf(o) > 0);
+  const byMonth = {};
+  for(const o of rows){
+    const ym = (o.date||'').slice(0,7);
+    const ext = !!(o.external || o.product === 'vacacional');
+    const name = ((o.personName||'').trim()) || (ext ? '(externo s/n)' : '(sin nombre)');
+    const gradeLbl = ext ? 'Externo' : (GRADE_LABELS[o.grade] || (o.grade||''));
+    const M = byMonth[ym] || (byMonth[ym] = { total:0, persons:{} });
+    const key = name + '|' + gradeLbl;
+    const P = M.persons[key] || (M.persons[key] = { name, gradeLbl, ext, owed:0, prods:{} });
+    const w = owedOf(o);
+    P.owed += w; M.total += w;
+    const p = o.product || 'slushie';
+    P.prods[p] = (P.prods[p]||0) + (o.qty||1);
+  }
+  const months = Object.keys(byMonth).sort().map(ym=>{
+    const M = byMonth[ym], [y,mm] = ym.split('-');
+    const persons = Object.values(M.persons).sort((a,b)=> b.owed-a.owed || a.name.localeCompare(b.name));
+    return { title: MONTH_NAMES[+mm-1] + ' ' + y, total:M.total, persons };
+  });
+  const grand = rows.reduce((s,o)=>s+owedOf(o),0);
+  const glob = {};
+  for(const o of rows){
+    const ext = !!(o.external || o.product==='vacacional');
+    const name = ((o.personName||'').trim()) || (ext ? '(externo s/n)' : '(sin nombre)');
+    glob[name] = (glob[name]||0) + owedOf(o);
+  }
+  let topName=null, topVal=0;
+  for(const k in glob){ if(glob[k] > topVal){ topVal = glob[k]; topName = k; } }
+  return { months, grand, topName, topVal };
+}
+function generateDebtImage(){
+  const data = collectDebtData();
+  if(!data.grand){ showToast('No hay deudas pendientes 🎉', ICONS.check || ''); return; }
+  const W = 760, PAD = 30, SC = 2, HEAD = 200, FF = '-apple-system,"Segoe UI",Roboto,Arial,sans-serif';
+  let bodyH = 0;
+  for(const mo of data.months){ bodyH += 22 + 48 + 30 + mo.persons.length*44; }
+  const H = HEAD + bodyH + (data.topName ? 96 : 28) + 20;
+  const cv = document.createElement('canvas');
+  cv.width = W*SC; cv.height = H*SC;
+  const ctx = cv.getContext('2d'); ctx.scale(SC, SC);
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  function rr(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  const td = new Date(), fecha = td.getDate()+' '+MONTH_NAMES[td.getMonth()].slice(0,3)+' '+td.getFullYear();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,W,H);
+  const g = ctx.createLinearGradient(0,0,W,HEAD); g.addColorStop(0,'#1f3fa0'); g.addColorStop(1,'#c62026');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,HEAD);
+  ctx.fillStyle = '#fff'; ctx.font = '800 28px '+FF; ctx.fillText('💰 Deudas por cobrar', PAD, 58);
+  ctx.font = '600 14px '+FF; ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.fillText('Munchies NAS · Tienda escolar · corte '+fecha, PAD, 84);
+  rr(PAD, 104, W-PAD*2, 66, 14); ctx.fillStyle = 'rgba(255,255,255,.16)'; ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle';
+  ctx.font = '700 14px '+FF; ctx.fillText('TOTAL POR COBRAR (todos los meses)', PAD+18, 138);
+  ctx.font = '900 30px '+FF; ctx.textAlign = 'right'; ctx.fillText(formatCOP(data.grand), W-PAD-18, 139);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  let y = HEAD;
+  for(const mo of data.months){
+    y += 22;
+    ctx.fillStyle = '#1f3fa0'; ctx.font = '800 19px '+FF; ctx.fillText(cap(mo.title), PAD, y+20);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#c62026'; ctx.fillText(formatCOP(mo.total), W-PAD, y+20); ctx.textAlign = 'left';
+    ctx.strokeStyle = '#1f3fa0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(PAD,y+34); ctx.lineTo(W-PAD,y+34); ctx.stroke();
+    y += 48;
+    const anyExt = mo.persons.some(p=>p.ext);
+    ctx.fillStyle = '#8893a7'; ctx.font = '700 11px '+FF;
+    ctx.fillText(anyExt ? 'PERSONA' : 'ESTUDIANTE', PAD, y+18);
+    ctx.fillText('QUÉ DEBE', PAD+255, y+18);
+    ctx.textAlign = 'right'; ctx.fillText('SALDO', W-PAD, y+18); ctx.textAlign = 'left';
+    y += 30;
+    for(const p of mo.persons){
+      ctx.fillStyle = '#1b2440'; ctx.font = '700 15px '+FF; ctx.fillText(p.name, PAD, y+27);
+      const nmW = ctx.measureText(p.name).width;
+      if(p.gradeLbl){
+        ctx.font = '700 11.5px '+FF;
+        const cw = ctx.measureText(p.gradeLbl).width + 16, cx = PAD + nmW + 10;
+        rr(cx, y+12, cw, 20, 7); ctx.fillStyle = p.ext ? '#fde8e9' : '#eef1f6'; ctx.fill();
+        ctx.fillStyle = p.ext ? '#c62026' : '#5b6b86'; ctx.fillText(p.gradeLbl, cx+8, y+26);
+      }
+      ctx.fillStyle = '#8893a7'; ctx.font = '600 13.5px '+FF; ctx.fillText(prodSummary(p.prods), PAD+255, y+27);
+      ctx.fillStyle = '#c62026'; ctx.font = '800 15px '+FF; ctx.textAlign = 'right';
+      ctx.fillText(formatCOP(p.owed), W-PAD, y+27); ctx.textAlign = 'left';
+      ctx.strokeStyle = '#eef1f6'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(PAD,y+44); ctx.lineTo(W-PAD,y+44); ctx.stroke();
+      y += 44;
+    }
+  }
+  if(data.topName){
+    y += 30;
+    ctx.fillStyle = '#5b6b86'; ctx.font = '600 13.5px '+FF;
+    ctx.fillText('🔎 Mayor deudor: ' + data.topName + ' · ' + formatCOP(data.topVal), PAD, y);
+  }
+  cv.toBlob(async (blob)=>{
+    if(!blob){ showToast('No se pudo generar la imagen', ICONS.warn || ''); return; }
+    const file = new File([blob], 'Deudas-Munchies-NAS.png', { type:'image/png' });
+    try{
+      if(navigator.canShare && navigator.canShare({ files:[file] })){
+        await navigator.share({ files:[file], title:'Deudas por cobrar', text:'Deudas por cobrar — Munchies NAS' });
+        return;
+      }
+    }catch(err){ if(err && err.name === 'AbortError') return; }
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'Deudas-Munchies-NAS.png'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=> URL.revokeObjectURL(url), 5000);
+    showToast('Imagen de deudas guardada', ICONS.check || '');
+  }, 'image/png');
+}
+
 // ============ EVENTS ============
 function attachEvents(){
   app.querySelectorAll('[data-act]').forEach(el => el.addEventListener('click', handleAction));
@@ -1543,6 +1659,7 @@ function handleAction(e){
     state.activeProduct = p; state.pickProduct = false; openNewOrderModal();
   }
   else if(act === 'close-modal'){ closeModal(); }
+  else if(act === 'gen-debts-img'){ generateDebtImage(); }
   else if(act === 'filter'){ state.listFilter = el.dataset.f; render(); }
   else if(act === 'set-product'){ state.activeProduct = el.dataset.p; render(); }
   else if(act === 'deliver-scope'){ state.deliverScope = el.dataset.s; render(); }
