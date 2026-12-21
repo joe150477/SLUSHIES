@@ -1,43 +1,38 @@
 # ESTADO — Munchies NAS (PWA snacks escolar)
 
 PWA de pedidos/entrega de snacks (NAS). Productos: slushies, brownies, crispetas, combo pop,
-aguita, agua, hot dogs, sánduche combo. Sync Firebase; PIN 1987; auto-update por versión.
+aguita, agua, hot dogs, sánduche, donut. Sync Firebase; PIN 1987; auto-update por versión.
 Repo `joe150477/SLUSHIES` → Pages https://joe150477.github.io/SLUSHIES/nas-granizados-pwa-2/
 
 ## Archivos clave
-- `index.html` — TODO (UI+lógica+CSS). `PRODUCTS` (precios desde firebase-config). Vistas
-  (calendario/día/entrega/pedidos/resumen) filtran por `state.activeProduct`. Resumen es por mes.
-- `firebase-config.js` — Firebase + precios (UNIT/BROWNIE/COMBO/COMBO_POP/POP/AGUA/PERRO/BOTELLA) + `APP_PIN`.
-- `sw.js` — cache `nas-granizados-vNN` (igual a APP_VERSION).
-- `icons/*-flat.png` — íconos propios (scripts python en scratchpad).
+- `index.html` — TODO (UI+lógica+CSS). `PRODUCTS` (precios desde firebase-config; cada uno con
+  `unit`/`unitP`). Vistas filtran por `state.activeProduct`. Resumen es por mes. `owedOf`/`abonoOf`/`orderTotal`.
+- `firebase-config.js` — Firebase + precios (UNIT/BROWNIE/COMBO/COMBO_POP/POP/AGUA/PERRO/BOTELLA/DONUT) + `APP_PIN`.
+- `sw.js` — cache `nas-granizados-vNN` (= APP_VERSION). `icons/*-flat.png` íconos propios (python en scratchpad).
 
-## Despliegue (push)
-- Por **SSH** (403 resuelto): alias `github-joe`, llave `~/.ssh/id_ed25519_joe150477`, remoto
-  `git@github-joe:joe150477/SLUSHIES.git`. Yo puedo commitear y pushear directo.
-- OJO: git en `~/Documents` es LENTO (iCloud); el push suele tardar >120s → usar background.
-  El plugin auto-commitea `ESTADO.md` → puede chocar por lock; commitear mis archivos aparte.
+## Despliegue
+- **SSH**: remoto `origin` = `git@github-joe:joe150477/SLUSHIES.git` (alias en ~/.ssh/config, llave
+  `id_ed25519_joe150477`). Push: `git push origin HEAD:main`. OJO: git en ~/Documents LENTO (iCloud).
+- Commitear mis archivos aparte de ESTADO.md (el plugin lo auto-commitea → choca por lock).
+- Subir APP_VERSION (index) y cache de `sw.js` a la par. Validar JS con `node --check` antes de publicar.
 
-## DESPLEGADO ✅ v45 (4 dic 2026)
-- **Quitado el "modo vacacional por fechas"** (causaba el bug). Ahora botón **"👤 Externo"** en
-  *Agregar pedido* (cualquier día): eliges producto real + cantidad + precio (autollenado, editable),
-  pagado/entregado → guarda `external:true` con **producto real** y `price`. **Cuenta en el mes**
-  como ese producto. `orderTotal` usa `o.price` si existe (override). Productos `manual` ocultos del selector.
-- **AUDITORÍA/FIX noviembre**: 42 pedidos quedaban mal como `product:'vacacional'` (24–30 nov y 2–3 dic);
-  los **reclasifiqué** en Firebase a slushie/pop con cantidad deducida del precio, `external:true`.
-  **Nov real: granizados 55 (mostraba 37), perros 63, crispetas 10, agua 3. Total $1.011.000, por cobrar $153.000.**
-- **v46 (9 dic)**: **Crispetas a $5.000** (`POP_PRICE` 2500→5000; estaba a 2500 desde 26-oct).
-  Déficit crispetas = **$40.000**: 10 pedidos de hoy (externo, autollenó 2500) → corregidos a $5000
-  en Firebase (+$25.000); 6 de octubre (sin `price`) cuentan a 5000 por el cambio de precio
-  (+$15.000). **Joe confirmó: crispetas SIEMPRE fueron $5.000** → octubre correcto; déficit $40.000
-  recuperado. Crispetas por mes: oct 6=$30.000, nov 10=$50.000, dic 21=$105.000. Nov ya estaba a 5000.
-- **v47-v48 (11 dic)**: producto **Donut $5.000** (`DONUT_PRICE`) con **ícono propio**
-  `icons/donut-flat.png` (script `scratchpad/donut.py`, estilo plano rosado con chispas). Agregado a
-  PRODUCTS y a las 3 listas fijas (dvList PR, dv-picker, DV) + al cache del SW. En vivo.
-- Antes: v43 cupo perros; v42 fix conteo por cantidad + grados Prek/Preesc.
+## Historial (en vivo ✅)
+- v42-43: fix conteo por cantidad, grados Prek/Preesc, cupo de perros.
+- v45: quitado "vacacional por fechas" (causaba bug) → botón **"👤 Externo"** (producto real + `external:true` + `price`).
+  Auditoría nov: reclasificados 42 pedidos mal marcados `vacacional`. Nov real: granizados 55, perros 63, crispetas 10.
+- v46: **Crispetas $5.000** (POP_PRICE 2500→5000; mal desde 26-oct). Recuperado déficit $40.000. Joe: crispetas SIEMPRE $5.000.
+- v47-48: producto **Donut $5.000** con ícono propio `donut-flat.png`.
+- **v49 (20 dic)**: "Por cobrar" mes vs total diferenciado. Calendario muestra por cobrar **del mes visto**;
+  Resumen agrega bloque **"Por cobrar · TOTAL acumulado"** + ecuación mes + meses anteriores.
+- **v50 (21 dic)**: botón **"📷 Imagen de deudas"** en Resumen. PNG client-side en canvas (sin librerías,
+  offline): deudas por mes→persona (nombre, grado/Externo, qué debe, saldo) + total + mayor deudor.
+  Móvil `navigator.share` (WhatsApp); escritorio descarga. Funcs `collectDebtData`/`prodSummary`/`generateDebtImage`
+  (act `gen-debts-img`). Probado en vivo con datos reales. También PNG manual en `~/Desktop/Deudas-Munchies-NAS-21dic2026.png`.
 
 ## PENDIENTE
-1. Celular: cerrar/reabrir la app hasta que diga **v48**.
-2. Ofrecido (por confirmar): filtro **"solo externos"** para ver el vacacional aparte.
+1. Celular: cerrar/reabrir la app hasta que diga **v50**.
+2. Cobrar deudas viejas **$120.500 atrasado**: $64.500 oct, $40.000 nov, $6.000 sep, $10.000 ago.
+   Mayor deudora: **Anahí Hernández (3°) $58.000** (sep+oct+nov).
 
 ## Reglas
-- Probar de verdad antes de declarar hecho. Precio en `firebase-config.js`; subir APP_VERSION e `sw.js` a la par.
+- Probar de verdad antes de declarar hecho. Botón `open` por entregable. Nunca ráfagas al sitio NAS (Firebase OK).
